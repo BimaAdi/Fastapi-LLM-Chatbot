@@ -35,7 +35,7 @@
             userInput.value = "";
 
             // Use SSE to consume the /chat endpoint
-            const eventSource = new EventSource(`/chat?chat_request=${encodeURIComponent(userMessage)}`);
+            const eventSource = new EventSource(`/chat?chat_request=${encodeURIComponent(JSON.stringify({chat_history: chatHistory}))}`);
             let botMessage = "";
 
             eventSource.onmessage = function(event) {
