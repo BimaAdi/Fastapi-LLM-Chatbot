@@ -1,11 +1,11 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel
 import uvicorn
 from dotenv import load_dotenv
 import os
 from google import genai
+from sse_starlette.sse import EventSourceResponse
 
 load_dotenv()
 API_KEY = os.getenv("API_KEY")
@@ -14,18 +14,18 @@ app = FastAPI()
 templates = Jinja2Templates(directory="templates")
 
 
-class ChatRequest(BaseModel):
-    message: str
+@app.get("/chat")
+async def chat_endpoint(chat_request: str):
+    def event_stream():
+        client = genai.Client(api_key=API_KEY)
+        chat = client.chats.create(
+            model="gemini-2.5-flash",
+        )
 
+        for chunk in chat.send_message_stream(chat_request):
+            yield chunk.text
 
-@app.post("/chat")
-async def chat_endpoint(chat_request: ChatRequest):
-    client = genai.Client(api_key=API_KEY)
-    chat = client.chats.create(
-        model="gemini-2.5-flash",
-    )
-    response = chat.send_message(chat_request.message)
-    return response.text
+    return EventSourceResponse(event_stream())
 
 
 @app.get("/", response_class=HTMLResponse)

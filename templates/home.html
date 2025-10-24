@@ -22,11 +22,11 @@
         function updateChatList() {
             chatList.innerHTML = "";
             chatHistory.forEach((msg) => {
-                chatList.innerHTML += `<li>${msg.role}: ${msg.content}</li>`;
+                chatList.innerHTML += `<li style="white-space: pre-line;">${msg.role}: ${msg.content}</li>`;
             });
         }
 
-        form.addEventListener("submit", async (e) => {
+        form.addEventListener("submit", (e) => {
             e.preventDefault();
 
             const userMessage = userInput.value;
@@ -34,17 +34,29 @@
             updateChatList();
             userInput.value = "";
 
-            const response = await fetch("/chat", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({ message: userMessage }),
-            });
+            // Use SSE to consume the /chat endpoint
+            const eventSource = new EventSource(`/chat?chat_request=${encodeURIComponent(userMessage)}`);
+            let botMessage = "";
 
-            const data = await response.json();
-            chatHistory.push({ role: "bot", content: data });
-            updateChatList();
+            eventSource.onmessage = function(event) {
+                let botMessage = "";
+                // Optionally, show partial response
+                const lastElement = chatHistory.at(-1);
+                if (lastElement && lastElement.role === "bot") {
+                    botMessage = lastElement.content;
+                    chatHistory.pop();
+                }
+                chatHistory.push({ role: "bot", content: botMessage + event.data });
+                updateChatList();
+            };
+
+            eventSource.onerror = function() {
+                eventSource.close();
+            };
+
+            eventSource.addEventListener("end", function() {
+                eventSource.close();
+            });
         });
     </script>
 </body>
