@@ -7,50 +7,103 @@
 </head>
 <body>
     <h1>Welcome to the Fastapi LLM Chatbot</h1>
-    <ul></ul>
+    <p>history:</p>
+    <ul id="history"></ul>
+    <p>chat:</p>
+    <ul id="chat"></ul>
     <form action="/chat" method="post">
         <label for="user_input">Enter your message:</label><br>
         <textarea id="user_input" name="user_input" rows="4" cols="50" required></textarea><br>
         <input type="submit" value="Send">
     </form>
     <script>
-        let chatHistory = [];
+        let id = null;
+        let history = [];
+        let chat = [];
         const form = document.querySelector("form");
         const userInput = document.querySelector("#user_input");
-        const chatList = document.querySelector("ul");
+        const historyList = document.querySelector("#history");
+        const chatList = document.querySelector("#chat");
+
+        function getHistory() {
+            fetch("/history/")
+                .then(response => response.json())
+                .then(data => {
+                    history = data;
+                    updateHistoryList();
+                });
+        }
+
+        function getChatByHistoryId(history_id) {
+            fetch(`/chat-by-history-id/${history_id}`)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error("Network response was not ok");
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    id = history_id;
+                    chat = data;
+                    console.log(chat);
+                    updateChatList();
+                });
+
+        }
+
+        function newChat() {
+            id = null;
+            chat = [];
+            updateChatList();
+        }
 
         function updateChatList() {
             chatList.innerHTML = "";
-            chatHistory.forEach((msg) => {
+            chat.forEach((msg) => {
                 chatList.innerHTML += `<li style="white-space: pre-line;">${msg.role}: ${msg.content}</li>`;
             });
+        }
+
+        function updateHistoryList() {
+            historyList.innerHTML = "";
+            history.forEach((item) => {
+                historyList.innerHTML += `<li><a href="#" onclick="getChatByHistoryId('${item.id}')">${item.title}</a></li>`;
+            });
+            historyList.innerHTML += `<li><a href="#" onclick="newChat()">New Chat</a></li>`;
+        }
+
+        function generateRandomString() {
+            return Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
         }
 
         form.addEventListener("submit", (e) => {
             e.preventDefault();
 
             const userMessage = userInput.value;
-            chatHistory.push({ role: "user", content: userMessage });
+            chat.push({ role: "user", content: userMessage });
             updateChatList();
             userInput.value = "";
 
+            id = id ? id : generateRandomString();
             // Use SSE to consume the /chat endpoint
-            const eventSource = new EventSource(`/chat?chat_request=${encodeURIComponent(JSON.stringify({chat_history: chatHistory}))}`);
+            const eventSource = new EventSource(`/chat?id=${id}&message=${encodeURIComponent(userMessage)}`);
             let botMessage = "";
 
             eventSource.onmessage = function(event) {
                 let botMessage = "";
                 // Optionally, show partial response
-                const lastElement = chatHistory.at(-1);
+                const lastElement = chat.at(-1);
                 if (lastElement && lastElement.role === "bot") {
                     botMessage = lastElement.content;
-                    chatHistory.pop();
+                    chat.pop();
                 }
-                chatHistory.push({ role: "bot", content: botMessage + event.data });
+                chat.push({ role: "bot", content: botMessage + event.data });
                 updateChatList();
             };
 
             eventSource.onerror = function() {
+                getHistory();
+                updateHistoryList();
                 eventSource.close();
             };
 
@@ -58,6 +111,8 @@
                 eventSource.close();
             });
         });
+        // Initial load of chat history
+        getHistory();
     </script>
 </body>
 </html>
