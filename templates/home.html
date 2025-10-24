@@ -7,14 +7,45 @@
 </head>
 <body>
     <h1>Welcome to the Fastapi LLM Chatbot</h1>
-    <ul>
-        <li>user: hello</li>
-        <li>bot: Hi there! How can I assist you today?</li>
-    </ul>
+    <ul></ul>
     <form action="/chat" method="post">
         <label for="user_input">Enter your message:</label><br>
-        <textarea id="user_input" name="user_input" rows="4" cols="50" required></textarea><br><br>
+        <textarea id="user_input" name="user_input" rows="4" cols="50" required></textarea><br>
         <input type="submit" value="Send">
     </form>
+    <script>
+        let chatHistory = [];
+        const form = document.querySelector("form");
+        const userInput = document.querySelector("#user_input");
+        const chatList = document.querySelector("ul");
+
+        function updateChatList() {
+            chatList.innerHTML = "";
+            chatHistory.forEach((msg) => {
+                chatList.innerHTML += `<li>${msg.role}: ${msg.content}</li>`;
+            });
+        }
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+
+            const userMessage = userInput.value;
+            chatHistory.push({ role: "user", content: userMessage });
+            updateChatList();
+            userInput.value = "";
+
+            const response = await fetch("/chat", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({ message: userMessage }),
+            });
+
+            const data = await response.json();
+            chatHistory.push({ role: "bot", content: data });
+            updateChatList();
+        });
+    </script>
 </body>
 </html>
